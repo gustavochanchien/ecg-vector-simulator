@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ECG & Vectorcardiogram Simulator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    /* =========
+       THEME TOKENS
+       Centralized CSS variables for quick theming & light/dark support.
+       ========= */
+    :root {
+      --bg: #05070a;
+      --panel-bg: #0b0f16;
+      --accent: #35c9ff;
+      --text: #e5e9f0;
+      --muted: #8b93a5;
+      --danger: #ff4f6a;
+      --radius: 14px;
+      --font: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", -system-ui, sans-serif;
+      --canvas-bg: #03050a;
+      --grid-bg-top: #02040a;
+      --grid-bg-bottom: #020308;
+      --grid-line: #111720;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: var(--font);
+      color: var(--text);
+
+      /* Dark mode background */
+      background-color: var(--bg);
+      background-image: radial-gradient(circle at top, #0f172a 0, #020308 55%);
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-size: cover;
+      min-height: 100vh;
+    }
+
+
+    /* Root layout wrapper */
+    .app {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* =========
+       HEADER: Title + Controls + Preset Buttons
+       ========= */
+    header {
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(38,198,218,0.12), rgba(129,140,248,0.04));
+      border: 1px solid rgba(148,163,253,0.16);
+      backdrop-filter: blur(14px);
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.7fr);
+      gap: 12px;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .controls-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .controls label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .controls input[type="range"] {
+      width: 120px;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .inline-actions {
+      display: flex;
+      gap: 4px;
+      margin-left: 10px;
+    }
+
+    /* Strip of event / rhythm presets */
+    .event-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: flex-end;
+      font-size: 0.68rem;
+      margin-top: 6px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(148,163,253,0.18);
+    }
+
+    /* Base style for small pill buttons */
+    .control-button {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,253,0.35);
+      background: rgba(4,7,15,0.98);
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      font-size: 0.65rem;
+    }
+
+    .control-button.active {
+      background: var(--accent);
+      color: #020308;
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(53,201,255,0.5);
+    }
+
+    .control-button:hover {
+      background: rgba(53,201,255,0.12);
+      box-shadow: 0 0 10px rgba(53,201,255,0.28);
+    }
+
+    /* Category-specific accents to group rhythms by type */
+    .control-button.category-rate {
+      border-color: #22c55e;
+      color: #22c55e;
+    }
+
+    .control-button.category-atrial {
+      border-color: #a855f7;
+      color: #a855f7;
+    }
+
+    .control-button.category-ventricular {
+      border-color: #f97316;
+      color: #f97316;
+    }
+
+    .control-button.category-ischemia {
+      border-color: #fb7185;
+      color: #fb7185;
+    }
+
+    .control-button.category-metabolic {
+      border-color: #22c55e;
+      color: #22c55e;
+    }
+
+    .control-button.category-repolarization {
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .control-button.category-structural,
+    .control-button.category-conduction {
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .control-button.category-artifact {
+      border-color: #6b7280;
+      color: #9ca3af;
+    }
+
+    /* Category-specific active state fills */
+    .control-button.category-rate.active {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #020308;
+    }
+
+    .control-button.category-atrial.active {
+      background: #a855f7;
+      border-color: #a855f7;
+      color: #020308;
+    }
+
+    .control-button.category-ventricular.active {
+      background: #f97316;
+      border-color: #f97316;
+      color: #020308;
+    }
+
+    .control-button.category-ischemia.active {
+      background: #fb7185;
+      border-color: #fb7185;
+      color: #020308;
+    }
+
+    .control-button.category-metabolic.active {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #020308;
+    }
+
+    .control-button.category-repolarization.active,
+    .control-button.category-structural.active,
+    .control-button.category-conduction.active {
+      background: #38bdf8;
+      border-color: #38bdf8;
+      color: #020308;
+    }
+
+    .control-button.category-artifact.active {
+      background: #6b7280;
+      border-color: #6b7280;
+      color: #020308;
+    }
+
+    /* =========
+       MAIN LAYOUT: 3-column grid for ECG / Single Beat / VCG
+       ========= */
+    .layout {
+      display: grid;
+      grid-template-columns: 2.3fr 1.4fr 1.3fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background-color: var(--panel-bg);
+      border-radius: var(--radius);
+      padding: 10px 10px 12px;
+      border: 1px solid rgba(148,163,253,0.08);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+
+
+    /* Shared canvas styling; actual resolution set via JS for crisp rendering */
+    canvas {
+      width: 100%;
+      height: 210px;
+      border-radius: 10px;
+      background-color: var(--canvas-bg);
+      display: block;
+    }
+
+    .hint {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* =========
+       RESPONSIVE BEHAVIOR
+       ========= */
+    @media (max-width: 980px) {
+      header { grid-template-columns: 1fr; }
+      .controls-block { align-items: flex-start; }
+      .layout { grid-template-columns: 1fr; }
+      canvas { height: 190px; }
+      .event-strip { justify-content: flex-start; }
+    }
+
+    /* =========
+       LIGHT THEME OVERRIDES
+       Uses prefers-color-scheme to keep palette consistent automatically.
+       ========= */
+    @media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --panel-bg: #ffffff;
+    --accent: #2563eb;
+    --text: #111827;
+    --muted: #6b7280;
+    --danger: #dc2626;
+    --canvas-bg: #ffffff;
+    --grid-bg-top: #ffffff;
+    --grid-bg-bottom: #ffffff;
+    --grid-line: #e5e7eb;
+  }
+
+  body {
+    background: #ffffff;
+    color: var(--text);
+  }
+
+  header {
+    background: linear-gradient(135deg, rgba(37,99,235,0.09), rgba(148,163,253,0.05));
+    border-color: rgba(148,163,253,0.28);
+    box-shadow: 0 8px 22px rgba(15,23,42,0.09);
+  }
+
+  .panel {
+    background-color: var(--panel-bg);
+    border-color: rgba(148,163,253,0.18);
+    box-shadow: 0 10px 26px rgba(15,23,42,0.12);
+  }
+
+  /* Base light-mode pill */
+  .control-button {
+    background: #eff6ff;
+    color: #2563eb;
+    border-color: rgba(37,99,235,0.32);
+    box-shadow: none;
+  }
+
+  .control-button:hover {
+    background: #dbeafe;
+    box-shadow: 0 1px 4px rgba(15,23,42,0.16);
+  }
+
+  /* Generic active (non-category) */
+  .control-button.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+    box-shadow:
+      0 0 0 2px rgba(37,99,235,0.15),
+      0 2px 8px rgba(15,23,42,0.18);
+  }
+
+  /* Category-specific active states (light mode keeps their colors) */
+  .control-button.category-rate.active {
+    background: #22c55e;
+    border-color: #22c55e;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(34,197,94,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+
+  .control-button.category-atrial.active {
+    background: #a855f7;
+    border-color: #a855f7;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(168,85,247,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+
+  .control-button.category-ventricular.active {
+    background: #f97316;
+    border-color: #f97316;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(249,115,22,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+
+  .control-button.category-ischemia.active {
+    background: #fb7185;
+    border-color: #fb7185;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(251,113,133,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+
+  .control-button.category-metabolic.active {
+    background: #22c55e;
+    border-color: #22c55e;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(34,197,94,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+
+  .control-button.category-repolarization.active,
+  .control-button.category-structural.active,
+  .control-button.category-conduction.active {
+    background: #38bdf8;
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(56,189,248,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+
+  .control-button.category-artifact.active {
+    background: #6b7280;
+    border-color: #6b7280;
+    color: #ffffff;
+    box-shadow:
+      0 0 0 2px rgba(107,114,128,0.18),
+      0 2px 8px rgba(15,23,42,0.16);
+  }
+}
+
+  </style>
+
+
+
+
+
+</head>
+<body>
+  <div class="app">
+    <!-- Header: explanatory copy plus global controls -->
+    <header>
+      <div>
+        <h1>ECG & Vectorcardiogram Simulation</h1>
+        <p>
+          Simulator for and ECG and vectorcardiogram, uses a 12-lead ECG. This is for visualization purposes only.
+        </p>
+      </div>
+
+      <!-- Control block: HR slider + pause/reset + rhythm presets -->
+      <div class="controls-block">
+        <div class="controls">
+          <label>
+            Heart Rate
+            <input id="hrSlider" type="range" min="40" max="160" value="72" />
+          </label>
+          <span id="hrValue">72 bpm</span>
+
+          <div class="inline-actions">
+            <!-- Global pause toggles animation without losing state -->
+            <button class="control-button" data-event="pause">Pause</button>
+            <!-- Reset returns to baseline sinus-like pattern -->
+            <button class="control-button" data-event="reset">Reset</button>
+          </div>
+        </div>
+
+        <!-- Rhythm / morphology presets; wired via data-event attributes -->
+        <div class="event-strip" aria-label="Simulation presets">
+          <button class="control-button category-conduction" data-event="firstdeg">1° AVB</button>
+          <button class="control-button category-conduction" data-event="lbbb">LBBB</button>
+          <button class="control-button category-structural" data-event="lvh">LVH</button>
+          <button class="control-button category-atrial" data-event="afib">AFib</button>
+          <button class="control-button category-atrial" data-event="aflutter">AFlutter</button>
+          <button class="control-button category-ventricular" data-event="bigeminy">Bigeminy</button>
+          <button class="control-button category-ventricular" data-event="pvc">PVC Beat</button>
+          <button class="control-button category-ventricular" data-event="vt">VT Run</button>
+          <button class="control-button category-rate" data-event="tachy">Tachy Burst</button>
+          <button class="control-button category-ischemia" data-event="ste">ST Elev</button>
+          <button class="control-button category-ischemia" data-event="stemi">STEMI</button>
+          <button class="control-button category-ischemia" data-event="ischemia">Ischemia</button>
+          <button class="control-button category-repolarization" data-event="tinv">T Inv</button>
+          <button class="control-button category-repolarization" data-event="longqt">Long QT</button>
+          <button class="control-button category-metabolic" data-event="hyperk">HyperK</button>
+          <button class="control-button category-artifact" data-event="noise">Noise</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- =========
+         PANELS
+         Left: 12-lead, Middle: Single beat morphology, Right: VCG loop
+         ========= -->
+    <div class="layout">
+      <!-- 12-Lead ECG panel -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Simulated 12-Lead ECG</span>
+        </div>
+        <canvas id="ecgCanvas" aria-label="Simulated 12-lead ECG waveform"></canvas>
+        <div class="hint">
+          I, II, III, aVR, aVL, aVF, and V1–V6 shown as projections of a shared 3D cardiac vector.
+          Pattern presets approximate classic teaching examples.
+        </div>
+      </section>
+
+      <!-- Single-beat morphology panel -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Single-Beat ECG Morphology</span>
+        </div>
+        <canvas id="heartCanvas" aria-label="Single-beat ECG morphology"></canvas>
+        <div class="hint">
+          Segments (P, PR, QRS, ST, T, TP) highlight in sequence
+          as the synthetic cycle advances. Morphology adapts to the selected preset.
+        </div>
+      </section>
+
+      <!-- Vectorcardiogram panel -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Vectorcardiogram</span>
+        </div>
+        <canvas id="vcgCanvas" aria-label="Vectorcardiogram loop"></canvas>
+        <div class="hint">
+          X–Y projection of the instantaneous heart vector.
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* =========
+       CONFIGURATION
+       Global numeric knobs for the model/scaling.
+       ========= */
+    const config = {
+      hr: 72,          // baseline heart rate (bpm)
+      noiseLevel: 0.02,// base noise for realism
+      ecgScale: 70,    // scaling factor for 12-lead amplitudes
+      vcgScale: 80,    // scaling factor for vectorcardiogram radius
+      vcgTrail: 260    // max number of points in VCG trail
+    };
+
+    /* Small helper for DOM lookups by id */
+    const $ = (id) => document.getElementById(id);
+
+    /* DOM references */
+    const hrSlider = $("hrSlider");
+    const hrValue = $("hrValue");
+    const ecgCanvas = $("ecgCanvas");
+    const vcgCanvas = $("vcgCanvas");
+    const heartCanvas = $("heartCanvas");
+
+    /* Canvas contexts */
+    const ecgCtx = ecgCanvas.getContext("2d");
+    const vcgCtx = vcgCanvas.getContext("2d");
+    const heartCtx = heartCanvas.getContext("2d");
+
+    /* All elements (including presets) that drive events via data-event */
+    const eventButtons = document.querySelectorAll("[data-event]");
+
+    /* HR slider → updates runtime HR in config (with basic sanity check) */
+    if (hrSlider && hrValue) {
+      hrSlider.addEventListener("input", () => {
+        const value = parseInt(hrSlider.value, 10);
+        config.hr = Number.isFinite(value) ? value : 72;
+        hrValue.textContent = config.hr + " bpm";
+      });
+    }
+
+    /* =========
+       EVENT / MODE STATE
+       mode: current rhythm / morphology preset
+       paused: freezes updates while still drawing current buffers
+       ========= */
+    const eventState = {
+      mode: null,
+      paused: false
+    };
+
+    /* Labels for active event overlay in ECG panel */
+    const modeLabels = {
+      pvc: "PVC PATTERN",
+      bigeminy: "BIGEMINY",
+      tachy: "TACHYCARDIA",
+      vt: "VT RUN",
+      afib: "AFIB",
+      ste: "ST ELEVATION",
+      noise: "NOISE",
+      aflutter: "ATRIAL FLUTTER",
+      firstdeg: "1° AV BLOCK",
+      lvh: "LVH VOLTAGE",
+      lbbb: "LBBB",
+      stemi: "STEMI PATTERN",
+      ischemia: "ISCHEMIC ST DEPRESSION",
+      tinv: "T-WAVE INVERSION",
+      longqt: "PROLONGED QT",
+      hyperk: "HYPERKALEMIA-LIKE"
+    };
+
+    /* Utility: clear all active button states (used when switching modes) */
+    function clearAllButtonStates() {
+      eventButtons.forEach((btn) => btn.classList.remove("active"));
+    }
+
+    function setMode(mode) {
+      eventState.mode = mode;
+    }
+
+    function setPaused(paused) {
+      eventState.paused = paused;
+    }
+
+    /* =========
+       BUTTON HANDLERS
+       Centralized click handling via data-event:
+       - pause: toggle paused
+       - reset: clear mode & revert HR label
+       - others: set corresponding mode
+       ========= */
+    eventButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const type = btn.dataset.event;
+
+        if (type === "reset") {
+          // Return to baseline sinus-like behavior
+          setMode(null);
+          setPaused(false);
+          clearAllButtonStates();
+          if (hrSlider && hrValue) {
+            const value = parseInt(hrSlider.value, 10);
+            config.hr = Number.isFinite(value) ? value : 72;
+            hrValue.textContent = config.hr + " bpm";
+          }
+          return;
+        }
+
+        if (type === "pause") {
+          // Toggle pause; visually highlight only the pause button
+          const newPaused = !eventState.paused;
+          setPaused(newPaused);
+          clearAllButtonStates();
+          if (newPaused) btn.classList.add("active");
+          return;
+        }
+
+        // For rhythm presets:
+        // - clicking the same active mode clears it
+        // - otherwise activates new mode and unpauses
+        if (eventState.mode === type && !eventState.paused) {
+          setMode(null);
+          btn.classList.remove("active");
+        } else {
+          setPaused(false);
+          setMode(type);
+          clearAllButtonStates();
+          btn.classList.add("active");
+        }
+      });
+    });
+
+    /* =========
+       CANVAS SIZING
+       Keeps drawing resolution in sync with display size & DPR for crisp lines.
+       ========= */
+    function resizeCanvas(canvas, ctx) {
+      if (!canvas || !ctx) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const displayWidth = rect.width || 600;
+      const displayHeight = rect.height || 210;
+
+      // Physical pixels
+      canvas.width = displayWidth * dpr;
+      canvas.height = displayHeight * dpr;
+
+      // Normalize drawing space to CSS pixels
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Cache CSS pixel dimensions for later use
+      canvas._displayWidth = displayWidth;
+      canvas._displayHeight = displayHeight;
+    }
+
+    function fitCanvases() {
+      resizeCanvas(ecgCanvas, ecgCtx);
+      resizeCanvas(vcgCanvas, vcgCtx);
+      resizeCanvas(heartCanvas, heartCtx);
+    }
+
+    window.addEventListener("resize", fitCanvases);
+    fitCanvases();
+
+    /* =========
+       LEAD GEOMETRY
+       leadDefs define how 3D vector (x,y,z) maps into each lead.
+       a,b,c act as projection coefficients.
+       ========= */
+    const leadDefs = [
+      { name: "I",   a: 1.0,  b: 0.0,  c: 0.0 },
+      { name: "II",  a: 0.6,  b: 0.2,  c: 0.2 },
+      { name: "III", a: -0.4, b: 0.2,  c: 0.2 },
+      { name: "aVR", a: -0.7, b: -0.1, c: -0.2 },
+      { name: "aVL", a: 0.3,  b: 0.5,  c: 0.0 },
+      { name: "aVF", a: 0.1,  b: -0.6, c: 0.2 },
+      { name: "V1",  a: -0.8, b: 0.1,  c: 0.4 },
+      { name: "V2",  a: -0.5, b: 0.2,  c: 0.4 },
+      { name: "V3",  a: -0.1, b: 0.3,  c: 0.4 },
+      { name: "V4",  a: 0.2,  b: 0.3,  c: 0.3 },
+      { name: "V5",  a: 0.4,  b: 0.3,  c: 0.2 },
+      { name: "V6",  a: 0.5,  b: 0.2,  c: 0.2 }
+    ];
+
+    /* One rolling buffer per lead; each holds recent projected samples */
+    const leadBuffers = leadDefs.map(() => []);
+
+    /* Rolling list of vector points for VCG trail */
+    const vcgPoints = [];
+
+    /* UI/animation helpers */
+    let currentEventLabel = "";
+    let lastPhase = 0;   // last computed phase in cycle [0,1]
+    let lastMode = null; // last active mode at time of update
+
+    /* =========
+       GAUSSIAN UTILITY
+       Used as building block for P/QRS/T morphology.
+       ========= */
+    function gaussian(x, mu, sigma, amp) {
+      const z = (x - mu) / sigma;
+      return amp * Math.exp(-0.5 * z * z);
+    }
+
+    /* =========
+       SIGNAL ENGINE
+       Given current time "now" (seconds), produce a synthetic:
+       - 3D vector (x,y,z)
+       - Single reference lead value
+       - phase in cycle
+       - mode (for downstream morphology)
+       ========= */
+    function computeSignals(now) {
+      let hr = config.hr;
+      let noiseLevel = config.noiseLevel;
+      const mode = eventState.mode;
+
+      // Some modes override effective HR
+      if (mode === "tachy") hr = 160;
+      else if (mode === "vt") hr = 180;
+      else if (mode === "afib") hr = 110;
+
+      const period = 60 / hr;          // seconds per beat
+      let phase = (now % period) / period; // normalized [0,1]
+
+      // Base sinus rhythm components
+      const baseP = gaussian(phase, 0.14, 0.025, 0.12);
+      const baseQRS = gaussian(phase, 0.25, 0.012, 1.0);
+      const baseT = gaussian(phase, 0.45, 0.04, 0.35);
+      let mag = baseP + baseQRS + baseT; // net magnitude along loop
+
+      /* Mode-specific morphology adjustments.
+         Note: These aim to be "teaching-shape-like" rather than clinically exact. */
+      switch (mode) {
+        case "vt": {
+          mag = gaussian(phase, 0.25, 0.06, 1.4);
+          break;
+        }
+        case "afib": {
+          noiseLevel += 0.02;
+          // Randomize phase per beat to mimic irregular R-R
+          const jitter = (Math.random() - 0.5) * 0.25;
+          phase = (phase + jitter + 1) % 1;
+          const qrsAfib = gaussian(phase, 0.25, 0.014, 0.9);
+          const tAfib = gaussian(phase, 0.45, 0.05, 0.25);
+          const fibr = 0.05 * Math.sin(2 * Math.PI * phase * 30);
+          mag = qrsAfib + tAfib + fibr;
+          break;
+        }
+        case "bigeminy": {
+          // Every second beat ectopic-like
+          const periodIndex = Math.floor(now / period);
+          const ectopic = periodIndex % 2 === 1;
+          mag = ectopic
+            ? gaussian(phase, 0.28, 0.04, 1.3)
+            : baseP + baseQRS + baseT;
+          break;
+        }
+        case "aflutter": {
+          const qrs = gaussian(phase, 0.25, 0.012, 0.9);
+          const t = gaussian(phase, 0.45, 0.04, 0.25);
+          // Simple sawtooth between QRS and T to mimic flutter waves
+          const flutterFreq = 8;
+          const sawPhase = (phase * flutterFreq) % 1;
+          const saw = 0.12 * (2 * sawPhase - 1);
+          mag = qrs + t + saw;
+          break;
+        }
+        case "firstdeg": {
+          // Prolong PR via delayed QRS
+          mag =
+            gaussian(phase, 0.14, 0.025, 0.12) +
+            gaussian(phase, 0.32, 0.012, 1.0) +
+            gaussian(phase, 0.45, 0.04, 0.35);
+          break;
+        }
+        case "lvh": {
+          // Higher voltage QRS + T
+          mag =
+            gaussian(phase, 0.14, 0.020, 0.10) +
+            gaussian(phase, 0.25, 0.012, 1.8) +
+            gaussian(phase, 0.47, 0.050, 0.45);
+          break;
+        }
+        case "lbbb": {
+          const tinyP = gaussian(phase, 0.12, 0.030, 0.05);
+          const qrsWide = gaussian(phase, 0.27, 0.035, 1.0);
+          const notch = gaussian(phase, 0.34, 0.010, 0.5);
+          const tDiscordant = gaussian(phase, 0.50, 0.05, -0.15);
+          mag = tinyP + qrsWide + notch + tDiscordant;
+          break;
+        }
+        case "ischemia": {
+          mag = baseP + baseQRS + gaussian(phase, 0.45, 0.05, -0.25);
+          break;
+        }
+        case "tinv": {
+          mag = baseP + baseQRS + gaussian(phase, 0.45, 0.04, -0.35);
+          break;
+        }
+        case "longqt": {
+          mag = baseP + baseQRS + gaussian(phase, 0.62, 0.05, 0.35);
+          break;
+        }
+        case "hyperk": {
+          const p = gaussian(phase, 0.14, 0.03, 0.03);
+          const qrs = gaussian(phase, 0.25, 0.025, 0.8);
+          const tTall = gaussian(phase, 0.40, 0.03, 1.4);
+          mag = p + qrs + tTall;
+          break;
+        }
+        case "pvc": {
+          mag =
+            gaussian(phase, 0.30, 0.04, 1.2) +
+            gaussian(phase, 0.36, 0.03, -0.6);
+          break;
+        }
+        case "noise": {
+          // Dramatically raise noise floor; shape becomes secondary
+          noiseLevel = 0.2;
+          break;
+        }
+        case "ste":
+        case "stemi":
+        default:
+          // Handled later mainly via ST shift on vector
+          break;
+      }
+
+      // Basic circular traversal in XY; Z adds some twist.
+      const theta = 2 * Math.PI * phase;
+      let x = mag * Math.cos(theta);
+      let y = mag * Math.sin(theta);
+      let z = 0.5 * mag * Math.sin(2 * theta);
+
+      // Mode-specific tweaks at vector level
+      if (mode === "lvh") {
+        x *= 1.15;
+        y *= 0.9;
+      }
+
+      // ST segment shifts / depression approximations
+      if (mode === "ste" || mode === "stemi") y += 0.12;
+      else if (mode === "ischemia") y -= 0.10;
+
+      // Add small random noise to each axis
+      const n = () => (Math.random() - 0.5) * noiseLevel;
+      x += n();
+      y += n();
+      z += n();
+
+      // Single composite "lead" if needed downstream
+      const lead = 0.6 * x + 0.2 * y + 0.4 * z;
+
+      return { x, y, z, lead, phase, mode };
+    }
+
+    /* Detects if system prefers light theme (for overlay styling) */
+    function isLightTheme() {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    }
+
+    /* Read grid-related colors from CSS variables at runtime */
+    function getGridColors() {
+      const styles = getComputedStyle(document.documentElement);
+      return {
+        bgTop: styles.getPropertyValue("--grid-bg-top").trim() || "#02040a",
+        bgBottom: styles.getPropertyValue("--grid-bg-bottom").trim() || "#020308",
+        gridLine: styles.getPropertyValue("--grid-line").trim() || "#111720"
+      };
+    }
+
+    /* =========
+       GENERIC GRID BACKGROUND
+       Shared by all canvases for consistency.
+       ========= */
+    function drawGrid(ctx, width, height, majorY = 40, majorX = 40) {
+      if (!ctx) return;
+      const { bgTop, bgBottom, gridLine } = getGridColors();
+
+      ctx.save();
+      ctx.clearRect(0, 0, width, height);
+
+      // Background gradient (top→bottom)
+      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, bgTop);
+      bgGrad.addColorStop(1, bgBottom);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Major grid lines
+      ctx.strokeStyle = gridLine;
+      ctx.lineWidth = 1;
+
+      for (let x = 0; x < width; x += majorX) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, height);
+        ctx.stroke();
+      }
+
+      for (let y = 0; y < height; y += majorY) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(width, y + 0.5);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /* =========
+       DRAW: 12-LEAD ECG
+       Renders each lead row from its rolling buffer.
+       ========= */
+    function drawECG() {
+      if (!ecgCanvas || !ecgCtx) return;
+      const width = ecgCanvas._displayWidth || ecgCanvas.width;
+      const height = ecgCanvas._displayHeight || ecgCanvas.height;
+
+      drawGrid(ecgCtx, width, height);
+
+      if (!leadBuffers.length || leadBuffers[0].length < 2) return;
+
+      const n = leadDefs.length;
+      const rowHeight = height / n;
+      const stepX = width / (leadBuffers[0].length - 1);
+      const baseScale = config.ecgScale * 0.35;
+
+      ecgCtx.save();
+      ecgCtx.lineWidth = 1.4;
+      ecgCtx.font = "9px Menlo, monospace";
+      ecgCtx.fillStyle = "#6b7280";
+
+      leadDefs.forEach((def, idx) => {
+        const buf = leadBuffers[idx];
+        if (!buf || buf.length < 2) return;
+
+        const top = idx * rowHeight;
+        const midY = top + rowHeight / 2;
+
+        // Lead label at start of each row
+        ecgCtx.fillText(def.name, 4, top + 10);
+
+        // Waveform trace
+        ecgCtx.beginPath();
+        for (let i = 0; i < buf.length; i++) {
+          const x = i * stepX;
+          const y = midY - buf[i] * baseScale;
+          if (i === 0) ecgCtx.moveTo(x, y);
+          else ecgCtx.lineTo(x, y);
+        }
+        ecgCtx.strokeStyle = "#ff4f6a";
+        ecgCtx.stroke();
+      });
+
+      // Active mode / pause label overlay
+      if (currentEventLabel) {
+        const padding = 6;
+        const text = "EVENT: " + currentEventLabel;
+        const metrics = ecgCtx.measureText(text);
+        const boxWidth = metrics.width + padding * 2;
+        const boxHeight = 16 + padding * 2;
+        const x = 28;
+        const y = 4;
+
+        const overlayLight = isLightTheme();
+        const boxFill = overlayLight ? "rgba(255,255,255,0.96)" : "rgba(4,7,15,0.92)";
+        const boxStroke = overlayLight ? "rgba(37,99,235,0.7)" : "rgba(148,163,253,0.6)";
+        const textColor = overlayLight ? "#2563eb" : "#38bdf8";
+
+        ecgCtx.fillStyle = boxFill;
+        ecgCtx.strokeStyle = boxStroke;
+        ecgCtx.lineWidth = 1;
+        ecgCtx.beginPath();
+        if (ecgCtx.roundRect) ecgCtx.roundRect(x, y, boxWidth, boxHeight, 8);
+        else ecgCtx.rect(x, y, boxWidth, boxHeight);
+        ecgCtx.fill();
+        ecgCtx.stroke();
+
+        ecgCtx.fillStyle = textColor;
+        ecgCtx.textAlign = "left";
+        ecgCtx.textBaseline = "middle";
+        ecgCtx.fillText(text, x + padding, y + boxHeight / 2);
+      }
+
+      ecgCtx.restore();
+    }
+
+    /* =========
+       DRAW: VCG (Vectorcardiogram)
+       Uses vcgPoints trail, emphasizing latest portion with higher alpha.
+       ========= */
+    function drawVCG() {
+      if (!vcgCanvas || !vcgCtx) return;
+      const width = vcgCanvas._displayWidth || vcgCanvas.width;
+      const height = vcgCanvas._displayHeight || vcgCanvas.height;
+
+      drawGrid(vcgCtx, width, height);
+      if (vcgPoints.length < 2) return;
+
+      const cx = width / 2;
+      const cy = height / 2 + height * 0.16;
+      const scale = config.vcgScale;
+
+      vcgCtx.save();
+      vcgCtx.translate(cx, cy);
+
+      const len = vcgPoints.length;
+      for (let i = 1; i < len; i++) {
+        const p0 = vcgPoints[i - 1];
+        const p1 = vcgPoints[i];
+        const t = i / len; // 0 (old) → 1 (new)
+        const alpha = 0.05 + 0.45 * (t * t); // newer points = brighter
+
+        vcgCtx.beginPath();
+        vcgCtx.strokeStyle = `rgba(53,201,255,${alpha})`;
+        vcgCtx.lineWidth = 1 + alpha * 1.3;
+        vcgCtx.moveTo(p0.x * scale, -p0.y * scale);
+        vcgCtx.lineTo(p1.x * scale, -p1.y * scale);
+        vcgCtx.stroke();
+      }
+
+      // Mark latest vector tip
+      const last = vcgPoints[len - 1];
+      vcgCtx.beginPath();
+      vcgCtx.fillStyle = "#35c9ff";
+      vcgCtx.arc(last.x * scale, -last.y * scale, 4, 0, Math.PI * 2);
+      vcgCtx.fill();
+
+      vcgCtx.restore();
+    }
+
+    /* =========
+       DRAW: SINGLE-BEAT MORPHOLOGY
+       Static X-axis; coloring indicates which segment is "active" at current phase.
+       ========= */
+    function drawPhaseECG(phase, mode) {
+      if (!heartCanvas || !heartCtx) return;
+      const width = heartCanvas._displayWidth || heartCanvas.width;
+      const height = heartCanvas._displayHeight || heartCanvas.height;
+
+      drawGrid(heartCtx, width, height);
+
+      const midY = height * 0.45;
+      const ampScale = height * 0.22;
+      const N = 400; // resolution of synthetic single beat
+
+      // Canonical segment definitions along the cycle (0..1)
+      const segments = [
+        { key: "P",   label: "P",   start: 0.10, end: 0.18, color: "#38bdf8" },
+        { key: "PR",  label: "PR",  start: 0.18, end: 0.20, color: "#6b7280" },
+        { key: "QRS", label: "QRS", start: 0.20, end: 0.28, color: "#f97316" },
+        { key: "ST",  label: "ST",  start: 0.28, end: 0.40, color: "#22c55e" },
+        { key: "T",   label: "T",   start: 0.40, end: 0.55, color: "#a855f7" },
+        { key: "TP",  label: "TP",  start: 0.55, end: 1.00, color: "#4b5563" }
+      ];
+
+      // Determine which segment the current phase sits in
+      const activeSeg =
+        segments.find((s) => phase >= s.start && phase < s.end) ||
+        segments[segments.length - 1];
+
+      // Precompute wave points (baseline sinus morphology with mode-specific tweaks)
+      const points = new Array(N);
+      for (let i = 0; i < N; i++) {
+        const t = i / (N - 1); // normalized along single beat
+
+        // Base components: P, Q, R, S, ST, T
+        let p = gaussian(t, 0.14, 0.020, 0.20);
+        let q = gaussian(t, 0.23, 0.006, -0.25);
+        let r = gaussian(t, 0.25, 0.010, 1.0);
+        let s = gaussian(t, 0.27, 0.008, -0.35);
+        let st = t >= 0.28 && t <= 0.36 ? 0.02 : 0.0;
+        let tw = gaussian(t, 0.44, 0.045, 0.35);
+        let extra = 0;
+
+        // Mode-specific shaping for the teaching morphology line
+        switch (mode) {
+          case "afib":
+            p = 0;
+            st = 0;
+            extra = 0.06 * Math.sin(2 * Math.PI * t * 40);
+            break;
+          case "vt":
+            p = 0;
+            q = 0;
+            r = gaussian(t, 0.25, 0.06, 0.9);
+            s = 0;
+            tw = 0.1 * Math.sin(2 * Math.PI * (t - 0.3));
+            break;
+          case "pvc":
+            p = 0;
+            r = gaussian(t, 0.30, 0.04, 1.2);
+            s = gaussian(t, 0.36, 0.03, -0.6);
+            break;
+          case "bigeminy":
+            // For illustration: second half shows ectopic-like complex
+            if (t > 0.5) {
+              r = gaussian(t, 0.75, 0.04, 0.8);
+              s = gaussian(t, 0.80, 0.02, -0.4);
+            }
+            break;
+          case "lbbb":
+            p *= 0.3;
+            r = gaussian(t, 0.27, 0.04, 0.9);
+            s = gaussian(t, 0.34, 0.015, 0.5);
+            tw = gaussian(t, 0.52, 0.05, -0.2);
+            break;
+          case "lvh":
+            r *= 1.6;
+            s *= 1.2;
+            tw *= 1.2;
+            break;
+          case "ste":
+          case "stemi":
+            st = t >= 0.28 && t <= 0.40 ? 0.16 : 0.0;
+            break;
+          case "ischemia":
+            st = t >= 0.30 && t <= 0.44 ? -0.12 : 0.0;
+            tw = gaussian(t, 0.44, 0.045, -0.25);
+            break;
+          case "tinv":
+            tw = gaussian(t, 0.44, 0.045, -0.35);
+            break;
+          case "longqt":
+            tw = gaussian(t, 0.62, 0.05, 0.35);
+            break;
+          case "hyperk":
+            p *= 0.3;
+            r *= 0.8;
+            tw = gaussian(t, 0.40, 0.03, 1.4);
+            break;
+          case "noise":
+            extra = 0.10 * (Math.random() - 0.5);
+            break;
+          case "aflutter":
+            p = 0;
+            if (t >= 0.18 && t <= 0.50) {
+              const flutterPhase = (t - 0.18) * 20;
+              const saw = (flutterPhase % 1) - 0.5;
+              extra = 0.10 * saw;
+            }
+            break;
+          case "firstdeg":
+            // PR prolongation via shifted QRS
+            q = gaussian(t, 0.27, 0.006, -0.25);
+            r = gaussian(t, 0.29, 0.010, 1.0);
+            s = gaussian(t, 0.31, 0.008, -0.35);
+            st = t >= 0.33 && t <= 0.41 ? 0.02 : 0.0;
+            tw = gaussian(t, 0.50, 0.045, 0.35);
+            break;
+          default:
+            break;
+        }
+
+        const v = p + q + r + s + st + tw + extra;
+
+        // Map t across width with margins
+        const x = t * (width * 0.9) + width * 0.05;
+        const y = midY - v * ampScale;
+        points[i] = { t, x, y };
+      }
+
+      heartCtx.save();
+
+      // Low-opacity full waveform (background)
+      heartCtx.beginPath();
+      for (let i = 0; i < N; i++) {
+        const pt = points[i];
+        if (i === 0) heartCtx.moveTo(pt.x, pt.y);
+        else heartCtx.lineTo(pt.x, pt.y);
+      }
+      heartCtx.strokeStyle = "rgba(148,163,253,0.18)";
+      heartCtx.lineWidth = 1.2;
+      heartCtx.stroke();
+
+      // Highlight each segment; current segment is brighter & thicker
+      segments.forEach((seg) => {
+        const isActive = seg.key === activeSeg.key;
+        const alpha = isActive ? 1.0 : 0.25;
+
+        heartCtx.beginPath();
+        let started = false;
+        for (let i = 0; i < N; i++) {
+          const pt = points[i];
+          if (pt.t >= seg.start && pt.t <= seg.end) {
+            if (!started) {
+              heartCtx.moveTo(pt.x, pt.y);
+              started = true;
+            } else {
+              heartCtx.lineTo(pt.x, pt.y);
+            }
+          }
+        }
+
+        if (started) {
+          heartCtx.strokeStyle = hexToRgba(seg.color, alpha);
+          heartCtx.lineWidth = isActive ? 2.2 : 1.4;
+          heartCtx.stroke();
+        }
+      });
+
+      // Segment legend with small markers below the waveform
+      const labelY = height * 0.88;
+      const labelSpacing = width / (segments.length + 1);
+      heartCtx.font = "8px Menlo, monospace";
+      heartCtx.textAlign = "center";
+      heartCtx.textBaseline = "middle";
+
+      segments.forEach((seg, idx) => {
+        const x = labelSpacing * (idx + 1);
+        const isActive = seg.key === activeSeg.key;
+
+        // Circular marker
+        heartCtx.beginPath();
+        heartCtx.arc(x, labelY - 7, 3, 0, Math.PI * 2);
+        heartCtx.fillStyle = hexToRgba(seg.color, isActive ? 1.0 : 0.25);
+        heartCtx.fill();
+
+        // Segment label
+        heartCtx.fillStyle = isActive ? seg.color : "#6b7280";
+        heartCtx.fillText(seg.label, x, labelY + 4);
+      });
+
+      // Top-right label: show phase & active pattern (if any)
+      const labelText = mode
+        ? `Phase: ${activeSeg.label} | Pattern: ${mode.toUpperCase()}`
+        : `Phase: ${activeSeg.label} segment`;
+
+      const pad = 6;
+      const metrics = heartCtx.measureText(labelText);
+      const boxW = metrics.width + pad * 2;
+      const boxH = 14 + pad * 2;
+      const bx = width - boxW - 8;
+      const by = 6;
+
+      heartCtx.beginPath();
+      if (heartCtx.roundRect) heartCtx.roundRect(bx, by, boxW, boxH, 8);
+      else heartCtx.rect(bx, by, boxW, boxH);
+
+      const phaseLight = isLightTheme();
+      const boxFill = phaseLight ? "rgba(255,255,255,0.96)" : "rgba(4,7,15,0.94)";
+      const boxStroke = hexToRgba(activeSeg.color, phaseLight ? 0.9 : 0.8);
+
+      heartCtx.fillStyle = boxFill;
+      heartCtx.strokeStyle = boxStroke;
+      heartCtx.lineWidth = 1;
+      heartCtx.fill();
+      heartCtx.stroke();
+
+      heartCtx.fillStyle = activeSeg.color;
+      heartCtx.textAlign = "left";
+      heartCtx.textBaseline = "middle";
+      heartCtx.fillText(labelText, bx + pad, by + boxH / 2);
+
+      heartCtx.restore();
+    }
+
+    /* Hex → rgba helper for overlay coloring */
+    function hexToRgba(hex, alpha) {
+      const h = hex.replace("#", "");
+      const bigint = parseInt(h, 16);
+      const r = (bigint >> 16) & 255;
+      const g = (bigint >> 8) & 255;
+      const b = bigint & 255;
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    /* =========
+       SANITY TESTS
+       Quick assertions to catch obvious math / NaN issues during development.
+       Can be removed or gated behind env flag in production.
+       ========= */
+    (function runSanityTests() {
+      const sample = computeSignals(0);
+      console.assert(Number.isFinite(sample.x), "x should be finite");
+      console.assert(Number.isFinite(sample.y), "y should be finite");
+      console.assert(Number.isFinite(sample.z), "z should be finite");
+      console.assert(Number.isFinite(sample.lead), "lead should be finite");
+      const g = gaussian(0.14, 0.14, 0.02, 0.2);
+      console.assert(g > 0.19 && g <= 0.2, "gaussian peak near expected amplitude");
+    })();
+
+    /* =========
+       MAIN LOOP
+       - Uses requestAnimationFrame
+       - When not paused:
+         * computes current vector/mode
+         * appends to lead buffers & vcg trail
+       - Always redraws from current buffers/phase.
+       ========= */
+    function update() {
+      const now = performance.now() / 1000; // seconds, monotonic
+
+      if (!eventState.paused) {
+        const { x, y, z, phase, mode } = computeSignals(now);
+
+        // Update 12-lead buffers
+        if (ecgCanvas && ecgCtx) {
+          const widthPx = ecgCanvas._displayWidth || ecgCanvas.width || 800;
+          // Ensure we have enough samples to span canvas width
+          const targetLength = Math.max(120, Math.floor(widthPx));
+
+          for (let i = 0; i < leadDefs.length; i++) {
+            const def = leadDefs[i];
+            const v = def.a * x + def.b * y + def.c * z;
+            const buf = leadBuffers[i];
+            buf.push(v);
+            if (buf.length > targetLength) {
+              // Trim from front to keep size bounded
+              buf.splice(0, buf.length - targetLength);
+            }
+          }
+        }
+
+        // Update VCG trail
+        vcgPoints.push({ x, y });
+        if (vcgPoints.length > config.vcgTrail) {
+          vcgPoints.splice(0, vcgPoints.length - config.vcgTrail);
+        }
+
+        // Persist last phase & mode for use when paused
+        lastPhase = phase;
+        lastMode = mode;
+      }
+
+      // Choose label: PAUSE overrides; otherwise show active mode
+      currentEventLabel = eventState.paused
+        ? "PAUSE"
+        : (eventState.mode ? modeLabels[eventState.mode] || "" : "");
+
+      // Re-render all views
+      drawECG();
+      drawVCG();
+      drawPhaseECG(lastPhase, lastMode);
+
+      requestAnimationFrame(update);
+    }
+
+    // Kick off animation
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
