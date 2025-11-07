@@ -12,7 +12,7 @@ The page is completely self-contained:
 - Pure **HTML + CSS + JavaScript**
 - Works offline once loaded
 
-Open `index.html` in any modern browser to start the simulator or visit GITHUBPAGES LINK
+Open `index.html` in any modern browser to start the simulator or visit https://gustavochanchien.github.io/ecg-vector-simulator/
 
 ---
 
