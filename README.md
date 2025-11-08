@@ -5,6 +5,8 @@ Designed for teaching, demos, and intuition-building — **not** for clinical di
 
 ---
 
+![Vectorcardiogram](vector.png)
+
 ## Live Overview
 
 The page is completely self-contained:
